@@ -8,9 +8,10 @@ FROM python:3.13-slim
 WORKDIR /app
 
 # Playwright's browser installer needs these to fetch packages over
-# HTTPS during the build step below.
+# HTTPS during the build step below. libatomic1 is needed by the Node
+# runtime bundled with newer Playwright releases.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    wget ca-certificates \
+    wget ca-certificates libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
