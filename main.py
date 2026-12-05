@@ -29,6 +29,9 @@ EXTRAPE_BOT    = "@ExtraPeBot"
 EARNKARO_BOT   = "@ekconverter4bot"
 DEALSPOUCH_BOT = "@dealspouch_server_bot"
 MY_TG_GROUP    = "@finnindeals2"
+# Every Telegram chat that converted deals are posted to. The account in
+# STRING_SESSION must be allowed to post in each one (admin for channels).
+TG_POST_TARGETS = [MY_TG_GROUP, "@dealspouchdeals"]
 
 FK_WA_GROUP      = "120363427339438586@g.us"
 CC_WA_GROUP      = "120363426468421381@g.us"
@@ -1478,17 +1481,19 @@ async def handle_dealspouch(event):
     tg_text = tg_text
 
     # ── Step 3: Post to TG (all types) ───────────────────────────
-    try:
-        if media_bytes:
-            await client.send_file(MY_TG_GROUP, media_bytes, caption=tg_text)
-        else:
-            await client.send_message(MY_TG_GROUP, tg_text)
-        stats["posted_to_tg"] += 1
-        log.info(f"[TG] ✅ Posted to {MY_TG_GROUP}")
-        _trace("DEALSPOUCH", route=deal_type, action="tg_post", target=MY_TG_GROUP)
-    except Exception as e:
-        log.error(f"[TG] ❌ Failed: {e}")
-        _trace("DEALSPOUCH", route=deal_type, action="tg_error")
+    # Each target is tried on its own, so one failing chat never blocks the others
+    for tg_target in TG_POST_TARGETS:
+        try:
+            if media_bytes:
+                await client.send_file(tg_target, media_bytes, caption=tg_text)
+            else:
+                await client.send_message(tg_target, tg_text)
+            stats["posted_to_tg"] += 1
+            log.info(f"[TG] ✅ Posted to {tg_target}")
+            _trace("DEALSPOUCH", route=deal_type, action="tg_post", target=tg_target)
+        except Exception as e:
+            log.error(f"[TG] ❌ Failed to post to {tg_target}: {e}")
+            _trace("DEALSPOUCH", route=deal_type, action="tg_error", target=tg_target)
 
     # ── Step 4: Main WA bulk (all types, quiet hours respected) ──
     if is_quiet_hours():
@@ -1512,7 +1517,7 @@ async def run():
             log.info(f"🤖 ExtraPe Bot        : {EXTRAPE_BOT}")
             log.info(f"🤖 EarnKaro Bot       : {EARNKARO_BOT}")
             log.info(f"🤖 Dealspouch Bot     : {DEALSPOUCH_BOT}")
-            log.info(f"📢 TG Group           : {MY_TG_GROUP}")
+            log.info(f"📢 TG post targets    : {', '.join(TG_POST_TARGETS)}")
             log.info(f"🔔 Deal-card watch    : {PRICE_ALERT_TG_GROUP} + {CC_DIRECT_GROUP} → WA bulk + category WA")
             log.info(f"📲 FK WA Group        : {FK_WA_GROUP}")
             log.info(f"📲 CC WA Group        : {CC_WA_GROUP}")
